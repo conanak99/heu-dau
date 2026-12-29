@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="paper" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FFFDF8" />
+      <stop offset="100%" stop-color="#F3EADB" />
+    </linearGradient>
+  </defs>
+  <!-- Warm rice-paper full-bleed background (iOS/Android apply icon rounding automatically) -->
+  <rect width="512" height="512" fill="url(#paper)" />
+
+  <!-- Outer Tianzige box -->
+  <rect
+    x="56"
+    y="56"
+    width="400"
+    height="400"
+    rx="28"
+    fill="#FFFEFA"
+    stroke="#A63D33"
+    stroke-width="14"
+  />
+
+  <!-- Tianzige dashed guide lines -->
+  <line x1="256" y1="64" x2="256" y2="448" stroke="#E0C3B8" stroke-width="6" stroke-dasharray="14 12" />
+  <line x1="64" y1="256" x2="448" y2="256" stroke="#E0C3B8" stroke-width="6" stroke-dasharray="14 12" />
+  <line x1="72" y1="72" x2="440" y2="440" stroke="#EFE0D8" stroke-width="4" stroke-dasharray="12 14" />
+  <line x1="440" y1="72" x2="72" y2="440" stroke="#EFE0D8" stroke-width="4" stroke-dasharray="12 14" />
+
+  <!-- Clean geometric/brush strokes for 文 (writing / Chinese) -->
+  <!-- Top dot (丶) -->
+  <path
+    d="M244 122 C252 134, 264 148, 272 162"
+    fill="none"
+    stroke="#29231D"
+    stroke-width="26"
+    stroke-linecap="round"
+  />
+  <!-- Horizontal stroke (一) -->
+  <path
+    d="M126 196 Q256 184 386 190"
+    fill="none"
+    stroke="#29231D"
+    stroke-width="26"
+    stroke-linecap="round"
+  />
+  <!-- Sweeping left-down stroke (丿) -->
+  <path
+    d="M324 196 C302 278, 232 356, 128 396"
+    fill="none"
+    stroke="#29231D"
+    stroke-width="26"
+    stroke-linecap="round"
+  />
+  <!-- Sweeping right-down stroke (㇏) in vermilion ink accent -->
+  <path
+    d="M188 214 C232 288, 294 352, 388 392"
+    fill="none"
+    stroke="#A63D33"
+    stroke-width="28"
+    stroke-linecap="round"
+  />
+</svg>
