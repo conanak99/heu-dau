@@ -9,9 +9,12 @@ Guidance for coding agents working on **Rèn Chữ** (`conanak99/heu-dau`), an i
 - `src/components/Toolbar.tsx` — Sticky single-row iPad toolbar with lesson switcher, Pen/Eraser, ink colors, Undo/Redo/Clear, `-`/`+` cell size stepper, viewport-clamped Display popover, and Add Lesson button.
 - `src/components/LessonDrawer.tsx` — Slide-over lesson list with per-lesson traced character progress and custom lesson deletion.
 - `src/components/AddLessonModal.tsx` — Paste-a-Chinese-passage modal with live auto-Pinyin preview.
+- `src/components/StrokeOrderModal.tsx` — Floating Hanzi Writer stroke-order card triggered by tapping a character's Pinyin (or quick finger tap in Pencil mode) with Replay, Step, Loop, and Speed controls.
 - `src/data/builtinLessons.ts` — The 6 hardcoded lessons extracted from `Rèn chữ.docx` (with curated Pinyin).
+- `src/data/builtinStrokeData.ts` — Pre-bundled stroke-order JSON for all 421 unique characters in the 6 built-in lessons (100% offline).
 - `src/utils/pinyin.ts` — Offline Chinese-to-Pinyin parser (`pinyin-pro`) plus conversational polyphone overrides (`长得`, `着急`, `起得`, `学得`, etc.).
-- `src/utils/storage.ts` — `localStorage` (settings, active lesson, custom lessons, progress counts) and IndexedDB (per-lesson strokes, with `localStorage` fallback).
+- `src/utils/strokeOrder.ts` — Offline-first character stroke loader (bundled data → IndexedDB → jsDelivr CDN) and background prefetcher when custom lessons are added.
+- `src/utils/storage.ts` — `localStorage` (settings, active lesson, custom lessons, progress counts) and IndexedDB v2 (`lessonStrokes` and `charStrokeData` stores, with `localStorage` fallback).
 - `public/` — PWA assets copied into `dist/`: `icon.svg` (source), `apple-touch-icon.png` (180×180), `icon-192.png`, `icon-512.png`, `manifest.webmanifest`, `sw.js`.
 
 ## Invariants (Do Not Break)

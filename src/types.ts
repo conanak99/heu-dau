@@ -36,6 +36,7 @@ export interface Stroke {
 export type ToolMode = 'pen' | 'eraser';
 export type FadeLevel = 'light' | 'medium' | 'dark';
 export type PenThickness = 'thin' | 'medium' | 'thick';
+export type StrokeSpeed = 0.5 | 1 | 1.5;
 
 export const CELL_SIZE_MIN = 68;
 export const CELL_SIZE_MAX = 200;
@@ -49,6 +50,7 @@ export interface AppSettings {
   fadeLevel: FadeLevel;
   showGrid: boolean;
   fingerDraw: boolean;
+  strokeSpeed: StrokeSpeed;
 }
 
 export const INK_COLORS = [
@@ -77,4 +79,5 @@ export const DEFAULT_SETTINGS: AppSettings = {
   fadeLevel: 'medium',
   showGrid: true,
   fingerDraw: false,
+  strokeSpeed: 1,
 };

@@ -647,7 +647,7 @@ textarea {
   margin-top: 4px;
   font-size: clamp(11px, 1.35vw, 13.5px);
   line-height: 1.25;
-  height: 18px;
+  height: 20px;
   color: var(--text-pinyin);
   font-weight: 500;
   letter-spacing: 0.01em;
@@ -655,6 +655,25 @@ textarea {
   white-space: nowrap;
   user-select: none;
   -webkit-user-select: none;
+}
+
+.cell-pinyin--btn {
+  position: relative;
+  z-index: 6;
+  pointer-events: auto;
+  border: none;
+  background: transparent;
+  padding: 0 7px;
+  border-radius: 999px;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background 0.14s, color 0.14s;
+}
+
+.cell-pinyin--btn:hover,
+.cell-pinyin--btn:active {
+  background: var(--accent-soft);
+  color: var(--accent);
 }
 
 .chunk-canvas {
@@ -1027,6 +1046,173 @@ textarea {
   justify-content: flex-end;
   gap: 8px;
   margin-top: 4px;
+}
+
+/* ======================== Stroke Order Modal ======================== */
+
+.stroke-modal-card {
+  width: min(360px, 100%);
+  background: var(--bg-paper);
+  border: 1px solid var(--border-soft);
+  border-radius: 20px;
+  box-shadow: var(--shadow-float);
+  padding: 18px 20px 20px;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.stroke-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.stroke-modal-title-group {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.stroke-modal-char {
+  font-family: var(--font-hanzi);
+  font-size: 36px;
+  line-height: 1;
+  color: var(--text-main);
+}
+
+.stroke-modal-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.stroke-modal-pinyin {
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--accent);
+  line-height: 1.15;
+}
+
+.stroke-modal-count {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.stroke-stage-wrap {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 16px;
+}
+
+.stroke-stage-box {
+  position: relative;
+  width: 240px;
+  height: 240px;
+  border: 2px solid var(--border-box);
+  border-radius: 14px;
+  background: #fffefb;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.stroke-stage-canvas {
+  position: relative;
+  z-index: 1;
+  width: 240px;
+  height: 240px;
+}
+
+.stroke-stage-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 18px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--text-muted);
+  background: rgba(255, 253, 248, 0.92);
+}
+
+.stroke-stage-error p {
+  margin: 0;
+  line-height: 1.45;
+}
+
+.stroke-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.stroke-actions-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.stroke-action-btn {
+  height: 42px;
+  padding: 0 10px;
+}
+
+.stroke-loop--active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.stroke-speed-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border-soft);
+}
+
+.stroke-speed-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.stroke-speed-pills {
+  display: grid;
+  grid-template-columns: repeat(3, 56px);
+  gap: 6px;
+}
+
+/* ======================== Offline Sync Toast ======================== */
+
+.offline-toast {
+  position: fixed;
+  left: 50%;
+  bottom: max(20px, env(safe-area-inset-bottom, 20px));
+  transform: translateX(-50%);
+  z-index: 70;
+  background: var(--text-main);
+  color: #fffdf8;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 10px 16px;
+  border-radius: 999px;
+  box-shadow: var(--shadow-float);
+  white-space: nowrap;
+  max-width: calc(100vw - 32px);
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* ======================== Responsive iPad / Narrow ======================== */

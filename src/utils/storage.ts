@@ -7,8 +7,10 @@ const PROGRESS_KEY = 'ren-chu:progress-counts:v1';
 const FALLBACK_STROKE_PREFIX = 'ren-chu:strokes:v1:';
 
 const IDB_NAME = 'ren-chu-copybook-db';
-const IDB_VERSION = 1;
+const IDB_VERSION = 2;
 const IDB_STORE = 'lessonStrokes';
+const IDB_CHAR_DATA_STORE = 'charStrokeData';
+const FALLBACK_CHAR_DATA_PREFIX = 'ren-chu:char-data:v1:';
 
 export function loadCustomLessons(): Lesson[] {
   try {
@@ -109,6 +111,9 @@ function openStrokeDB(): Promise<IDBDatabase | null> {
           if (!db.objectStoreNames.contains(IDB_STORE)) {
             db.createObjectStore(IDB_STORE);
           }
+          if (!db.objectStoreNames.contains(IDB_CHAR_DATA_STORE)) {
+            db.createObjectStore(IDB_CHAR_DATA_STORE);
+          }
         };
         req.onsuccess = () => resolve(req.result);
         req.onerror = () => resolve(null);
@@ -182,4 +187,53 @@ export async function saveLessonStrokes(lessonId: string, strokes: Stroke[]): Pr
 export async function deleteLessonStrokes(lessonId: string): Promise<void> {
   saveProgressCount(lessonId, 0);
   await saveLessonStrokes(lessonId, []);
+}
+
+export async function loadCachedCharData<T>(char: string): Promise<T | null> {
+  const db = await openStrokeDB();
+  if (db) {
+    try {
+      const result = await new Promise<T | undefined>((resolve, reject) => {
+        const tx = db.transaction(IDB_CHAR_DATA_STORE, 'readonly');
+        const store = tx.objectStore(IDB_CHAR_DATA_STORE);
+        const req = store.get(char);
+        req.onsuccess = () => resolve(req.result as T | undefined);
+        req.onerror = () => reject(req.error);
+      });
+      if (result) return result;
+    } catch {
+      // Fall through to localStorage fallback
+    }
+  }
+
+  try {
+    const raw = localStorage.getItem(FALLBACK_CHAR_DATA_PREFIX + char);
+    return raw ? (JSON.parse(raw) as T) : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function saveCachedCharData<T>(char: string, data: T): Promise<void> {
+  const db = await openStrokeDB();
+  if (db) {
+    try {
+      await new Promise<void>((resolve, reject) => {
+        const tx = db.transaction(IDB_CHAR_DATA_STORE, 'readwrite');
+        const store = tx.objectStore(IDB_CHAR_DATA_STORE);
+        store.put(data, char);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+      return;
+    } catch {
+      // Fall through to localStorage fallback
+    }
+  }
+
+  try {
+    localStorage.setItem(FALLBACK_CHAR_DATA_PREFIX + char, JSON.stringify(data));
+  } catch {
+    // Ignore quota errors
+  }
 }

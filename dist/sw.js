@@ -1,4 +1,5 @@
-const CACHE_NAME = 'ren-chu-copybook-v1';
+const CACHE_NAME = 'ren-chu-copybook-v2';
+const HANZI_DATA_CACHE = 'ren-chu-hanzi-data-v1';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -19,7 +20,11 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))),
+      Promise.all(
+        keys
+          .filter((k) => k !== CACHE_NAME && k !== HANZI_DATA_CACHE)
+          .map((k) => caches.delete(k)),
+      ),
     ),
   );
   self.clients.claim();
@@ -27,6 +32,25 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
+
+  const url = event.request.url;
+  if (url.includes('hanzi-writer-data')) {
+    event.respondWith(
+      caches.open(HANZI_DATA_CACHE).then((cache) =>
+        cache.match(event.request).then(
+          (cached) =>
+            cached ||
+            fetch(event.request).then((response) => {
+              if (response && response.ok) {
+                cache.put(event.request, response.clone());
+              }
+              return response;
+            }),
+        ),
+      ),
+    );
+    return;
+  }
 
   event.respondWith(
     caches.match(event.request).then((cached) => {

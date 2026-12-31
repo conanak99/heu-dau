@@ -25,6 +25,7 @@ interface ChunkCanvasProps {
   settings: AppSettings;
   onAddStroke: (stroke: Stroke) => void;
   onEraseStrokeIds: (ids: string[]) => void;
+  onInspectChar: (cell: CharCell) => void;
 }
 
 function distToSegmentSq(
@@ -127,6 +128,7 @@ export const ChunkCanvas: React.FC<ChunkCanvasProps> = React.memo(
     settings,
     onAddStroke,
     onEraseStrokeIds,
+    onInspectChar,
   }) => {
     const containerRef = useRef<HTMLDivElement | null>(null);
     const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -141,6 +143,13 @@ export const ChunkCanvas: React.FC<ChunkCanvasProps> = React.memo(
     const activePointerIdRef = useRef<number | null>(null);
     const isErasingRef = useRef(false);
     const erasedInDragRef = useRef<Set<string>>(new Set());
+    const fingerTapRef = useRef<{
+      pointerId: number;
+      startX: number;
+      startY: number;
+      startTime: number;
+      localIdx: number;
+    } | null>(null);
 
     // Keep latest props in refs for zero-lag native listeners
     const strokesRef = useRef(strokes);
@@ -356,7 +365,30 @@ export const ChunkCanvas: React.FC<ChunkCanvasProps> = React.memo(
     };
 
     const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
-      if (!canDrawWithPointer(e)) return;
+      if (!canDrawWithPointer(e)) {
+        // In default Apple Pencil mode, track a quick single-finger tap on a Hanzi box
+        // so tapping a character with a finger opens stroke order without blocking scroll.
+        if (e.pointerType === 'touch' && e.isPrimary && !settingsRef.current.fingerDraw) {
+          const { x, y } = getLocalCoords(e.clientX, e.clientY);
+          const rects = boxRectsRef.current;
+          for (let i = 0; i < rects.length; i++) {
+            const r = rects[i];
+            if (r && x >= r.left && x <= r.left + r.size && y >= r.top && y <= r.top + r.size) {
+              if (cells[i] && !cells[i].isPunctuation) {
+                fingerTapRef.current = {
+                  pointerId: e.pointerId,
+                  startX: e.clientX,
+                  startY: e.clientY,
+                  startTime: Date.now(),
+                  localIdx: i,
+                };
+              }
+              break;
+            }
+          }
+        }
+        return;
+      }
       if (activePointerIdRef.current !== null) return;
 
       e.preventDefault();
@@ -404,6 +436,16 @@ export const ChunkCanvas: React.FC<ChunkCanvasProps> = React.memo(
     };
 
     const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+      if (fingerTapRef.current && fingerTapRef.current.pointerId === e.pointerId) {
+        if (
+          Math.hypot(
+            e.clientX - fingerTapRef.current.startX,
+            e.clientY - fingerTapRef.current.startY,
+          ) > 10
+        ) {
+          fingerTapRef.current = null;
+        }
+      }
       if (activePointerIdRef.current !== e.pointerId) return;
       e.preventDefault();
 
@@ -453,6 +495,20 @@ export const ChunkCanvas: React.FC<ChunkCanvasProps> = React.memo(
     };
 
     const finishPointer = (e: React.PointerEvent<HTMLCanvasElement>) => {
+      if (fingerTapRef.current && fingerTapRef.current.pointerId === e.pointerId) {
+        const tap = fingerTapRef.current;
+        fingerTapRef.current = null;
+        if (
+          e.type === 'pointerup' &&
+          Date.now() - tap.startTime < 320 &&
+          Math.hypot(e.clientX - tap.startX, e.clientY - tap.startY) <= 10
+        ) {
+          const tappedCell = cells[tap.localIdx];
+          if (tappedCell && !tappedCell.isPunctuation) {
+            onInspectChar(tappedCell);
+          }
+        }
+      }
       if (activePointerIdRef.current !== e.pointerId) return;
       activePointerIdRef.current = null;
 
@@ -521,9 +577,21 @@ export const ChunkCanvas: React.FC<ChunkCanvasProps> = React.memo(
                 {cell.char}
               </span>
             </div>
-            <div className="cell-pinyin" aria-hidden={cell.isPunctuation}>
-              {cell.pinyin || '\u00A0'}
-            </div>
+            {cell.isPunctuation ? (
+              <div className="cell-pinyin" aria-hidden="true">
+                {'\u00A0'}
+              </div>
+            ) : (
+              <button
+                type="button"
+                className="cell-pinyin cell-pinyin--btn"
+                onClick={() => onInspectChar(cell)}
+                title={`Watch stroke order for ${cell.char} (${cell.pinyin})`}
+                aria-label={`Stroke order for ${cell.char} (${cell.pinyin})`}
+              >
+                {cell.pinyin}
+              </button>
+            )}
           </div>
         ))}
 

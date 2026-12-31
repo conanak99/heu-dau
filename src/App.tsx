@@ -6,11 +6,13 @@ import {
   CELL_SIZE_MIN,
   CELL_SIZE_STEP,
   type AppSettings,
+  type CharCell,
   type Lesson,
   type Stroke,
   type ToolMode,
 } from './types';
 import { countHanziCells, parsePassageToCells } from './utils/pinyin';
+import { prefetchLessonStrokeData } from './utils/strokeOrder';
 import {
   deleteLessonStrokes,
   loadActiveLessonId,
@@ -28,6 +30,7 @@ import { ChunkCanvas } from './components/ChunkCanvas';
 import { Toolbar } from './components/Toolbar';
 import { LessonDrawer } from './components/LessonDrawer';
 import { AddLessonModal } from './components/AddLessonModal';
+import { StrokeOrderModal } from './components/StrokeOrderModal';
 
 const ROWS_PER_CHUNK = 5;
 const MAX_HISTORY = 60;
@@ -73,6 +76,30 @@ export const App: React.FC = () => {
   const [tool, setTool] = useState<ToolMode>('pen');
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [addModalOpen, setAddModalOpen] = useState(false);
+  const [inspectCell, setInspectCell] = useState<CharCell | null>(null);
+  const [offlineToast, setOfflineToast] = useState<string | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
+
+  const showToast = useCallback((msg: string, autoHideMs?: number) => {
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+      toastTimerRef.current = null;
+    }
+    setOfflineToast(msg);
+    if (autoHideMs) {
+      toastTimerRef.current = window.setTimeout(() => {
+        setOfflineToast(null);
+        toastTimerRef.current = null;
+      }, autoHideMs);
+    }
+  }, []);
+
+  // Ensure any previously added custom lessons have all stroke-order data cached offline in IndexedDB
+  useEffect(() => {
+    if (customLessons.length === 0) return;
+    const allCustomCells = customLessons.flatMap((l) => l.cells);
+    void prefetchLessonStrokeData(allCustomCells);
+  }, [customLessons]);
 
   const [strokes, setStrokes] = useState<Stroke[]>([]);
   const [past, setPast] = useState<Stroke[][]>([]);
@@ -230,7 +257,7 @@ export const App: React.FC = () => {
   // Keyboard shortcuts for desktop testing (Cmd/Ctrl+Z, Cmd/Ctrl+Shift+Z)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (addModalOpen || drawerOpen) return;
+      if (addModalOpen || drawerOpen || inspectCell) return;
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
         e.preventDefault();
         if (e.shiftKey) handleRedo();
@@ -239,7 +266,7 @@ export const App: React.FC = () => {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [addModalOpen, drawerOpen, handleUndo, handleRedo]);
+  }, [addModalOpen, drawerOpen, inspectCell, handleUndo, handleRedo]);
 
   const handleUpdateSettings = useCallback((patch: Partial<AppSettings>) => {
     setSettings((prev) => ({ ...prev, ...patch }));
@@ -266,8 +293,25 @@ export const App: React.FC = () => {
       setCustomLessons(updated);
       saveCustomLessons(updated);
       switchToLesson(newLesson.id);
+
+      // Download and save stroke-order data for any new characters right away for 100% offline use
+      void prefetchLessonStrokeData(cells, (done, totalToDownload) => {
+        if (totalToDownload > 0) {
+          showToast(`Saving offline stroke order (${done}/${totalToDownload})...`);
+        }
+      }).then((summary) => {
+        if (summary.downloaded > 0) {
+          const msg =
+            summary.failed > 0
+              ? `Saved ${summary.downloaded} characters offline (${summary.failed} unavailable)`
+              : `Saved ${summary.downloaded} new ${summary.downloaded === 1 ? 'character' : 'characters'} for offline stroke order`;
+          showToast(msg, 3200);
+        } else if (summary.failed > 0) {
+          showToast('Saved lesson — connect online once to download new stroke orders', 3600);
+        }
+      });
     },
-    [customLessons, switchToLesson],
+    [customLessons, switchToLesson, showToast],
   );
 
   const handleDeleteCustomLesson = useCallback(
@@ -364,8 +408,8 @@ export const App: React.FC = () => {
             </div>
             <div className="pencil-hint">
               {settings.fingerDraw
-                ? 'Pencil & finger draw · Two fingers scroll'
-                : 'Apple Pencil draws · Fingers scroll'}
+                ? 'Pencil & finger draw · Two fingers scroll · Tap pinyin for stroke order'
+                : 'Apple Pencil draws · Fingers scroll · Tap pinyin for stroke order'}
             </div>
           </div>
 
@@ -382,6 +426,7 @@ export const App: React.FC = () => {
                 settings={settings}
                 onAddStroke={handleAddStroke}
                 onEraseStrokeIds={handleEraseStrokeIds}
+                onInspectChar={setInspectCell}
               />
             ))}
           </div>
@@ -420,6 +465,19 @@ export const App: React.FC = () => {
         onSave={handleAddLesson}
         onClose={() => setAddModalOpen(false)}
       />
+
+      <StrokeOrderModal
+        cell={inspectCell}
+        speed={settings.strokeSpeed}
+        onChangeSpeed={(strokeSpeed) => handleUpdateSettings({ strokeSpeed })}
+        onClose={() => setInspectCell(null)}
+      />
+
+      {offlineToast && (
+        <div className="offline-toast" role="status" aria-live="polite">
+          {offlineToast}
+        </div>
+      )}
     </div>
   );
 };
