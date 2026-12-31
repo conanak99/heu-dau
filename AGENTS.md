@@ -32,4 +32,4 @@ Guidance for coding agents working on **Rèn Chữ** (`conanak99/heu-dau`), an i
 - `npm run dev` — Local dev server (`--host` enabled for LAN iPad testing).
 - `npm run build` — Runs `tsc && vite build` into `dist/`.
 - `npm run preview` — Serves `dist/` over LAN (`--host`).
-- **Production:** Coolify project `Singapore VPS` → app `Rèn Chữ (heudau.codedao.cc)` (`uuid: 9i1s8lerrltn02tqllckbgbf`) → `https://heudau.codedao.cc`.
+- **Production:** Coolify project `Singapore VPS` → app `Rèn Chữ (heudau.codedao.cc)` (`uuid: utf2mpbpozbbvakntowexwbq`, GitHub App `coolifyconanak99`, auto-deploys on push to `main`) → `https://heudau.codedao.cc`.
