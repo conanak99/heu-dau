@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import HanziWriter from 'hanzi-writer';
-import { Repeat, RotateCcw, StepForward, X } from 'lucide-react';
+import { RotateCcw, StepForward, Volume2, X } from 'lucide-react';
 import type { CharCell, StrokeSpeed } from '../types';
 import { loadCharacterStrokeData } from '../utils/strokeOrder';
 
@@ -17,6 +17,24 @@ const SPEEDS: Array<{ value: StrokeSpeed; label: string }> = [
   { value: 1.5, label: '1.5×' },
 ];
 
+function pickMandarinVoice(): SpeechSynthesisVoice | null {
+  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return null;
+  const voices = window.speechSynthesis.getVoices();
+  if (!voices || voices.length === 0) return null;
+
+  // Prefer Simplified Mandarin (zh-CN / zh_CN), avoiding Cantonese (zh-HK) when possible
+  const zhCN = voices.filter((v) => /^zh[-_]CN/i.test(v.lang));
+  if (zhCN.length > 0) {
+    return zhCN.find((v) => v.localService) ?? zhCN[0];
+  }
+  const zhTW = voices.filter((v) => /^zh[-_]TW/i.test(v.lang));
+  if (zhTW.length > 0) {
+    return zhTW.find((v) => v.localService) ?? zhTW[0];
+  }
+  const anyZh = voices.find((v) => /^zh\b/i.test(v.lang));
+  return anyZh ?? null;
+}
+
 export const StrokeOrderModal: React.FC<StrokeOrderModalProps> = ({
   cell,
   speed,
@@ -25,42 +43,45 @@ export const StrokeOrderModal: React.FC<StrokeOrderModalProps> = ({
 }) => {
   const stageRef = useRef<HTMLDivElement | null>(null);
   const writerRef = useRef<HanziWriter | null>(null);
-  const loopTimerRef = useRef<number | null>(null);
+  const speakFallbackTimerRef = useRef<number | null>(null);
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [strokeCount, setStrokeCount] = useState<number | null>(null);
   const [stepIndex, setStepIndex] = useState<number | null>(null);
-  const [isLooping, setIsLooping] = useState(false);
+  const [isSpeaking, setIsSpeaking] = useState(false);
   const [retryToken, setRetryToken] = useState(0);
 
-  const isLoopingRef = useRef(isLooping);
-  isLoopingRef.current = isLooping;
+  const canSpeak = typeof window !== 'undefined' && 'speechSynthesis' in window;
 
-  const clearLoopTimer = useCallback(() => {
-    if (loopTimerRef.current !== null) {
-      window.clearTimeout(loopTimerRef.current);
-      loopTimerRef.current = null;
+  const stopSpeaking = useCallback(() => {
+    if (speakFallbackTimerRef.current !== null) {
+      window.clearTimeout(speakFallbackTimerRef.current);
+      speakFallbackTimerRef.current = null;
     }
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+    }
+    setIsSpeaking(false);
   }, []);
+
+  // Warm up browser voice list on mount so zh-CN voice is ready on first tap
+  useEffect(() => {
+    if (!canSpeak) return;
+    window.speechSynthesis.getVoices();
+  }, [canSpeak]);
+
+  // Stop any audio when closing or changing character
+  useEffect(() => {
+    return () => stopSpeaking();
+  }, [cell, stopSpeaking]);
 
   const playFullAnimation = useCallback(() => {
     const writer = writerRef.current;
     if (!writer) return;
-    clearLoopTimer();
     setStepIndex(null);
-    writer.animateCharacter({
-      onComplete: () => {
-        if (isLoopingRef.current) {
-          loopTimerRef.current = window.setTimeout(() => {
-            if (isLoopingRef.current) {
-              playFullAnimation();
-            }
-          }, 900);
-        }
-      },
-    });
-  }, [clearLoopTimer]);
+    writer.animateCharacter();
+  }, []);
 
   // Close on Escape
   useEffect(() => {
@@ -74,7 +95,6 @@ export const StrokeOrderModal: React.FC<StrokeOrderModalProps> = ({
 
   // Initialize HanziWriter whenever the selected character or speed changes
   useEffect(() => {
-    clearLoopTimer();
     writerRef.current = null;
     setStepIndex(null);
 
@@ -100,7 +120,6 @@ export const StrokeOrderModal: React.FC<StrokeOrderModalProps> = ({
           padding: 14,
           strokeAnimationSpeed: speed,
           delayBetweenStrokes: Math.round(320 / speed),
-          delayBetweenLoops: 900,
           strokeColor: '#1C1917',
           radicalColor: '#A63D33',
           outlineColor: '#E2D7C8',
@@ -112,17 +131,7 @@ export const StrokeOrderModal: React.FC<StrokeOrderModalProps> = ({
         writerRef.current = writer;
 
         // Auto-play immediately when opened
-        writer.animateCharacter({
-          onComplete: () => {
-            if (!cancelled && isLoopingRef.current) {
-              loopTimerRef.current = window.setTimeout(() => {
-                if (!cancelled && isLoopingRef.current) {
-                  playFullAnimation();
-                }
-              }, 900);
-            }
-          },
-        });
+        writer.animateCharacter();
       })
       .catch(() => {
         if (cancelled) return;
@@ -134,17 +143,14 @@ export const StrokeOrderModal: React.FC<StrokeOrderModalProps> = ({
 
     return () => {
       cancelled = true;
-      clearLoopTimer();
       writerRef.current = null;
       stage.innerHTML = '';
     };
-  }, [cell, speed, retryToken, clearLoopTimer, playFullAnimation]);
+  }, [cell, speed, retryToken]);
 
   const handleStep = () => {
     const writer = writerRef.current;
     if (!writer || !strokeCount) return;
-    clearLoopTimer();
-    setIsLooping(false);
 
     const nextStroke = stepIndex === null || stepIndex >= strokeCount ? 0 : stepIndex;
     if (nextStroke === 0) {
@@ -154,17 +160,42 @@ export const StrokeOrderModal: React.FC<StrokeOrderModalProps> = ({
     writer.animateStroke(nextStroke);
   };
 
-  const handleToggleLoop = () => {
-    setIsLooping((prev) => {
-      const next = !prev;
-      isLoopingRef.current = next;
-      if (next) {
-        playFullAnimation();
-      } else {
-        clearLoopTimer();
+  const handleReadAloud = () => {
+    if (!cell || !canSpeak) return;
+
+    stopSpeaking();
+
+    const utterance = new SpeechSynthesisUtterance(cell.char);
+    utterance.lang = 'zh-CN';
+    utterance.rate = 0.85;
+    const voice = pickMandarinVoice();
+    if (voice) {
+      utterance.voice = voice;
+    }
+
+    utterance.onstart = () => setIsSpeaking(true);
+    utterance.onend = () => {
+      if (speakFallbackTimerRef.current !== null) {
+        window.clearTimeout(speakFallbackTimerRef.current);
+        speakFallbackTimerRef.current = null;
       }
-      return next;
-    });
+      setIsSpeaking(false);
+    };
+    utterance.onerror = () => {
+      if (speakFallbackTimerRef.current !== null) {
+        window.clearTimeout(speakFallbackTimerRef.current);
+        speakFallbackTimerRef.current = null;
+      }
+      setIsSpeaking(false);
+    };
+
+    setIsSpeaking(true);
+    speakFallbackTimerRef.current = window.setTimeout(() => {
+      setIsSpeaking(false);
+      speakFallbackTimerRef.current = null;
+    }, 3000);
+
+    window.speechSynthesis.speak(utterance);
   };
 
   if (!cell) return null;
@@ -257,13 +288,13 @@ export const StrokeOrderModal: React.FC<StrokeOrderModalProps> = ({
 
             <button
               type="button"
-              className={`pill-btn stroke-action-btn ${isLooping ? 'stroke-loop--active' : ''}`}
-              onClick={handleToggleLoop}
-              disabled={loading || !!error}
-              aria-pressed={isLooping}
+              className={`pill-btn stroke-action-btn ${isSpeaking ? 'stroke-read--active' : ''}`}
+              onClick={handleReadAloud}
+              disabled={!canSpeak}
+              title={`Read "${cell.char}" aloud in Mandarin`}
             >
-              <Repeat size={16} />
-              <span>Loop</span>
+              <Volume2 size={16} />
+              <span>Read</span>
             </button>
           </div>
 

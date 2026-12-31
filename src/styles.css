@@ -1165,7 +1165,7 @@ textarea {
   padding: 0 10px;
 }
 
-.stroke-loop--active {
+.stroke-read--active {
   background: var(--accent-soft);
   border-color: var(--accent);
   color: var(--accent);
